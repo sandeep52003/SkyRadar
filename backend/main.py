@@ -17,10 +17,12 @@ async def token(client):
 async def health():return {'status':'ok','service':'skyradar-api'}
 @app.get('/api/aircraft')
 async def aircraft():
+ stage='oauth_token'
  try:
   async with httpx.AsyncClient() as c:
    t=await token(c)
    if not t:raise RuntimeError('OpenSky credentials not configured')
+   stage='aircraft_states'
    r=await c.get('https://opensky-network.org/api/states/all',headers={'Authorization':'Bearer '+t},timeout=20);r.raise_for_status();states=r.json().get('states') or []
   flights=[]
   for s in states:
@@ -30,7 +32,7 @@ async def aircraft():
  except httpx.HTTPStatusError as e:
   detail=(e.response.text or '')[:300]
   error=f'OpenSky HTTP {e.response.status_code}: {detail}'
-  return {'source':'demo','is_demo':True,'notice':'Live feed unavailable; showing synthetic demo aircraft.','error':error,'error_type':'HTTPStatusError','count':len(_demo),'flights':_demo,'timestamp':int(time.time())}
+  return {'source':'demo','is_demo':True,'notice':'Live feed unavailable; showing synthetic demo aircraft.','error':error,'error_type':'HTTPStatusError','stage':stage,'count':len(_demo),'flights':_demo,'timestamp':int(time.time())}
  except Exception as e:
   error=f'{type(e).__name__}: {str(e) or "No additional details"}'
-  return {'source':'demo','is_demo':True,'notice':'Live feed unavailable; showing synthetic demo aircraft.','error':error,'error_type':type(e).__name__,'credentials_present':bool(os.getenv('OPENSKY_CLIENT_ID') and os.getenv('OPENSKY_CLIENT_SECRET')),'count':len(_demo),'flights':_demo,'timestamp':int(time.time())}
+  return {'source':'demo','is_demo':True,'notice':'Live feed unavailable; showing synthetic demo aircraft.','error':error,'error_type':type(e).__name__,'stage':stage,'credentials_present':bool(os.getenv('OPENSKY_CLIENT_ID') and os.getenv('OPENSKY_CLIENT_SECRET')),'count':len(_demo),'flights':_demo,'timestamp':int(time.time())}
