@@ -27,4 +27,10 @@ async def aircraft():
    if s[5] is None or s[6] is None:continue
    flights.append({'icao24':s[0],'callsign':(s[1] or '').strip() or 'UNKNOWN','origin_country':s[2],'longitude':s[5],'latitude':s[6],'baro_altitude':s[7],'on_ground':s[8],'velocity':s[9],'true_track':s[10],'vertical_rate':s[11]})
   return {'source':'opensky','is_demo':False,'count':len(flights),'flights':flights,'timestamp':int(time.time())}
- except Exception as e:return {'source':'demo','is_demo':True,'notice':'Live feed unavailable; showing synthetic demo aircraft.','error':str(e),'count':len(_demo),'flights':_demo,'timestamp':int(time.time())}
+ except httpx.HTTPStatusError as e:
+  detail=(e.response.text or '')[:300]
+  error=f'OpenSky HTTP {e.response.status_code}: {detail}'
+  return {'source':'demo','is_demo':True,'notice':'Live feed unavailable; showing synthetic demo aircraft.','error':error,'error_type':'HTTPStatusError','count':len(_demo),'flights':_demo,'timestamp':int(time.time())}
+ except Exception as e:
+  error=f'{type(e).__name__}: {str(e) or "No additional details"}'
+  return {'source':'demo','is_demo':True,'notice':'Live feed unavailable; showing synthetic demo aircraft.','error':error,'error_type':type(e).__name__,'credentials_present':bool(os.getenv('OPENSKY_CLIENT_ID') and os.getenv('OPENSKY_CLIENT_SECRET')),'count':len(_demo),'flights':_demo,'timestamp':int(time.time())}
