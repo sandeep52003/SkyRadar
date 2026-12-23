@@ -40,8 +40,8 @@ export default function FlightGlobe({
     return () => observer.disconnect();
   }, []);
 
-  // Keep the WebGL scene light: merged point geometry is much cheaper than
-  // creating a separate HTML element and click listener for every aircraft.
+  // Canvas-backed globe labels keep aircraft recognisable without creating
+  // hundreds of glowing point sprites or individual DOM elements.
   const aircraft = useMemo(
     () =>
       flights
@@ -54,7 +54,7 @@ export default function FlightGlobe({
             flight.longitude >= -180 &&
             flight.longitude <= 180,
         )
-        .slice(0, 450),
+        .slice(0, 250),
     [flights],
   );
 
@@ -64,20 +64,19 @@ export default function FlightGlobe({
         ref={globeRef}
         backgroundColor="rgba(0,0,0,0)"
         globeImageUrl="//unpkg.com/three-globe/example/img/earth-night.jpg"
-        atmosphereColor="#43dfff"
-        atmosphereAltitude={0.12}
-        pointsData={aircraft}
-        pointLat="latitude"
-        pointLng="longitude"
-        pointColor={() => '#62eaff'}
-        pointRadius={0.16}
-        pointResolution={6}
-        pointsMerge
-        pointLabel={(item: object) => {
-          const flight = item as Flight;
-          return flight.callsign || flight.icao24;
-        }}
-        onPointClick={(item: object) => onSelect((item as Flight).icao24)}
+        atmosphereColor="#294b62"
+        atmosphereAltitude={0.08}
+        labelsData={aircraft}
+        labelLat="latitude"
+        labelLng="longitude"
+        labelText={() => '✈'}
+        labelSize={0.72}
+        labelColor={() => '#c8e5f2'}
+        labelResolution={2}
+        labelAltitude={0.012}
+        labelDotRadius={0}
+        labelRotation={(item: object) => (item as Flight).true_track ?? 0}
+        onLabelClick={(item: object) => onSelect((item as Flight).icao24)}
         onGlobeReady={() =>
           globeRef.current?.pointOfView({ lat: 22, lng: 78, altitude: 2.15 }, 0)
         }
