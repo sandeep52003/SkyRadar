@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 
 const Globe = dynamic(() => import('react-globe.gl'), { ssr: false });
@@ -21,6 +21,7 @@ export default function FlightGlobe({
   onSelect: (id: string) => void;
 }) {
   const container = useRef<HTMLDivElement>(null);
+  const globeRef = useRef<any>(null);
   const [size, setSize] = useState({ width: 760, height: 480 });
 
   useEffect(() => {
@@ -31,7 +32,7 @@ export default function FlightGlobe({
       const width = Math.max(280, Math.floor(entry.contentRect.width));
       setSize({
         width,
-        height: Math.min(480, Math.max(280, Math.round(width * 0.66))),
+        height: Math.min(440, Math.max(260, Math.round(width * 0.62))),
       });
     });
 
@@ -39,45 +40,49 @@ export default function FlightGlobe({
     return () => observer.disconnect();
   }, []);
 
-  const aircraft = flights.filter(
-    (flight) =>
-      Number.isFinite(flight.latitude) &&
-      Number.isFinite(flight.longitude) &&
-      flight.latitude >= -90 &&
-      flight.latitude <= 90 &&
-      flight.longitude >= -180 &&
-      flight.longitude <= 180,
+  // Keep the WebGL scene light: merged point geometry is much cheaper than
+  // creating a separate HTML element and click listener for every aircraft.
+  const aircraft = useMemo(
+    () =>
+      flights
+        .filter(
+          (flight) =>
+            Number.isFinite(flight.latitude) &&
+            Number.isFinite(flight.longitude) &&
+            flight.latitude >= -90 &&
+            flight.latitude <= 90 &&
+            flight.longitude >= -180 &&
+            flight.longitude <= 180,
+        )
+        .slice(0, 450),
+    [flights],
   );
 
   return (
     <div className="globe" ref={container}>
       <Globe
+        ref={globeRef}
         backgroundColor="rgba(0,0,0,0)"
         globeImageUrl="//unpkg.com/three-globe/example/img/earth-night.jpg"
         atmosphereColor="#43dfff"
-        htmlElementsData={aircraft}
-        htmlLat="latitude"
-        htmlLng="longitude"
-        htmlAltitude={0.035}
-        htmlElement={(item: object) => {
+        atmosphereAltitude={0.12}
+        pointsData={aircraft}
+        pointLat="latitude"
+        pointLng="longitude"
+        pointColor={() => '#62eaff'}
+        pointRadius={0.16}
+        pointResolution={6}
+        pointsMerge
+        pointLabel={(item: object) => {
           const flight = item as Flight;
-          const marker = document.createElement('div');
-          marker.textContent = '✈';
-          marker.title = flight.callsign || flight.icao24;
-          marker.style.color = '#62eaff';
-          marker.style.fontSize = '19px';
-          marker.style.lineHeight = '1';
-          marker.style.cursor = 'pointer';
-          marker.style.userSelect = 'none';
-          marker.style.pointerEvents = 'auto';
-          marker.style.filter = 'drop-shadow(0 0 5px #27dfff)';
-          marker.style.transform = `rotate(${(flight.true_track ?? 45) - 45}deg)`;
-          marker.addEventListener('click', (event) => {
-            event.stopPropagation();
-            onSelect(flight.icao24);
-          });
-          return marker;
+          return flight.callsign || flight.icao24;
         }}
+        onPointClick={(item: object) => onSelect((item as Flight).icao24)}
+        onGlobeReady={() =>
+          globeRef.current?.pointOfView({ lat: 22, lng: 78, altitude: 2.15 }, 0)
+        }
+        animateIn={false}
+        enablePointerInteraction
         width={size.width}
         height={size.height}
       />
